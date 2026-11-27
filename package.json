@@ -1,0 +1,29 @@
+{
+  "name": "gapfinder-ai",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bash scripts/build.sh && next dev",
+    "build": "bash scripts/build.sh && next build",
+    "start": "next start",
+    "test": "bash scripts/build.sh && node scripts/validate-artifact.mjs && node scripts/test-rag.mjs && node scripts/test-platform.mjs",
+    "validate": "node scripts/validate-artifact.mjs",
+    "lint": "eslint app lib worker scripts && node scripts/check-syntax.mjs"
+  },
+  "engines": {
+    "node": "24.x"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2",
+    "esbuild": "^0.28.2",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "unpdf": "^2.2.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.15.0",
+    "globals": "^17.14.0"
+  }
+}
