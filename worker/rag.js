@@ -1,4 +1,5 @@
 import { getDocumentProxy, extractText } from 'unpdf';
+import { demoKits } from './demo.js';
 // Production RAG pipeline. No sample answers, canned quiz questions, or fallback generation.
 const json=(data,status=200)=>Response.json(data,{status,headers:{'cache-control':'no-store'}});
 const fail=(message,status=400)=>Object.assign(new Error(message),{status});
@@ -115,7 +116,7 @@ function migrate(old){
   // results and unvalidated historical chats from all current reports.
   return {...fresh(),version:2,docs:(old?.docs||[]).filter(d=>!d.id.startsWith('demo-')).map(({id,title,text})=>({id,title,text})),legacy:old?{attempts:old.attempts||[],chat:old.chat||[],tasks:old.tasks||[]}:undefined};
 }
-function safeState(s,env,email){return {docs:s.docs.map(({id,title,text,chunks,embeddingModel,kind})=>({id,title,text,kind:kindOf({kind}),indexed:embeddingModel===model(env)&&!!chunks?.length,chunkCount:chunks?.length||0})),topics:s.topics,paperMappings:s.paperMappings,planPreferences:s.planPreferences,attempts:s.attempts,tasks:s.tasks,chat:s.chat,mastery:mastery(s),ai:Boolean(env.GROQ_API_KEY),embeddings:Boolean(env.VOYAGE_API_KEY),email};}
+function safeState(s,env,email){return {docs:s.docs.map(({id,title,text,chunks,embeddingModel,kind})=>({id,title,text,kind:kindOf({kind}),indexed:embeddingModel===model(env)&&!!chunks?.length,chunkCount:chunks?.length||0})),demoKits:demoKits.map(k=>({id:k.id,title:k.title,imported:k.docs.every(d=>s.docs.some(x=>x.title===d.title))})),topics:s.topics,paperMappings:s.paperMappings,planPreferences:s.planPreferences,attempts:s.attempts,tasks:s.tasks,chat:s.chat,mastery:mastery(s),ai:Boolean(env.GROQ_API_KEY),embeddings:Boolean(env.VOYAGE_API_KEY),email};}
 export async function handle(req,env){
  const route=new URL(req.url).pathname.slice(5),uid=req.headers.get('oai-authenticated-user-id');
  if(!uid)return json({error:'Please sign in.'},401);
@@ -142,7 +143,14 @@ export async function handle(req,env){
    else throw fail('Upload TXT under 200 KB or PDF under 4 MB.');
    b={title:f.get('title'),kind:f.get('kind'),text,pages};
   }else {b=await req.json();if(route==='upload')delete b.pages;}
-  if(route==='upload'){
+  if(route==='demo-import'){
+   const kit=demoKits.find(k=>k.id===b.kitId);if(!kit)throw fail('Choose a valid demo kit.');
+   const missing=kit.docs.filter(d=>!s.docs.some(x=>x.title===d.title||x.text===d.text));
+   if(s.docs.length+missing.length>20)throw fail('Document limit reached.',409);
+   for(const d of missing)s.docs.push({...d,id:crypto.randomUUID()});
+   // Persist the examples without pretending embeddings or AI analysis already ran.
+   await env.BUCKET.put(key,JSON.stringify(s));return json({ok:true,added:missing.length});
+  }else if(route==='upload'){
    if(!validString(b.title,160)||!validString(b.text,200000)||b.text.trim().length<20||b.text.includes('\0'))throw fail('Enter valid title and 20–200,000 characters of text.');
    if(s.docs.some(d=>d.text===b.text||d.title===b.title.trim()))throw fail('Duplicate material or title.',409);
    if(s.docs.length>=20)throw fail('Document limit reached.',409);

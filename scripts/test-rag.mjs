@@ -39,6 +39,13 @@ try{
   const raw=JSON.parse(store.get('student/test-owner.json'));assert.equal(raw.docs[0].chunks[0].vector.length,256);
   const documentId=s.docs[0].id;console.log('PASS actual multipart TXT extraction, 256-dimensional vector persistence, no client vector leak');
   assert.equal((await api('state',undefined,env,'different-user')).body.docs.length,0);
+  const demoUser='demo-kit-student';
+  for(const kit of ['java','dbms','ds'])assert.equal((await api('demo-import',{kitId:kit},env,demoUser)).body.added,3);
+  const demoState=(await api('state',undefined,env,demoUser)).body;
+  assert.equal(demoState.docs.length,9);assert.ok(demoState.demoKits.every(k=>k.imported));assert.ok(demoState.docs.every(d=>!d.indexed));assert.equal(demoState.attempts.length,0);
+  assert.equal((await api('demo-import',{kitId:'java'},env,demoUser)).body.added,0);assert.equal((await api('state',undefined,env,demoUser)).body.docs.length,9);
+  assert.equal((await api('state')).body.docs.length,1);
+  console.log('PASS three demo kits, nine source documents, no fake results, repeat import idempotency and account isolation');
   assert.equal((await api('chat',{q:'Oriole opening time'})).status,200);s=(await api('state')).body;
   assert.equal(s.chat[0].reply,quote);assert.equal(s.chat[0].sources[0].documentId,documentId);assert.equal(s.chat[0].sources[0].score,1);assert.ok(s.chat[0].sources[0].text.includes(quote));
   assert.equal((await api('chat',{q:'unrelated Mars'})).status,200);assert.equal((await api('state')).body.chat[1].sources.length,0);

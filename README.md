@@ -84,6 +84,8 @@ The source is prepared for Vercel. GitHub/Vercel URLs and evaluator access are n
 
 ## Constraints
 
+To try sample data, sign in, open **Study Materials**, and import Java, DBMS or Data Science Fundamentals. Each independent kit includes three original educational documents (syllabus, notes and synthetic practice paper). Build the corresponding topic map and map the practice questions; generate a real diagnostic quiz from the notes. Demo imports never seed scores or fabricate AI output.
+
 - Text-based PDF up to 4 MB/50 pages; scanned PDFs require OCR outside the application.
 - Classify uploads as syllabus, notes, or past question papers. Build a cited syllabus hierarchy on the Topic Map page and map actual extracted past-paper questions to the closest syllabus topic using embedding similarity; low-similarity questions are marked unmapped. Syllabus and paper analysis currently accepts up to 20 chunks per file; split longer materials into units.
 - A document-title diagnosis remains available when no syllabus map has been built. Quiz generation for a mapped topic retrieves relevant passages from notes, automatically indexing a selected older unindexed document.
