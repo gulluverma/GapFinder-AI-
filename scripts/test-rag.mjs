@@ -16,10 +16,12 @@ globalThis.fetch=async(url,options)=>{
   }
   assert.equal(url,'https://api.groq.com/openai/v1/chat/completions');
   const input=JSON.parse(b.messages[1].content);
-  assert.ok(input.sources.every(s=>sample.includes(s.text)));
+  assert.ok(input.sources.every(s=>[sample,'Library operations: opening hours and membership cards.','1. When does the Oriole library open on Monday?'].some(t=>t.includes(s.text))));
   chunkId=input.sources[0].id;
   let result;
-  if(input.task.questions){result={verified:input.task.questions.map(q=>({id:q.id,supported:mode!=='bad-review',correctIndex:0}))}}
+  if(input.task.instruction?.startsWith('Extract explicit syllabus')){result={topics:[{name:'Library operations',subtopics:['opening hours','membership cards'],citation:{id:chunkId,quote:'Library operations: opening hours and membership cards.'}}]}}
+  else if(input.task.instruction?.startsWith('Extract actual individual')){result={examQuestions:[{question:'When does the Oriole library open on Monday?',citation:{id:chunkId,quote:'When does the Oriole library open on Monday?'}}]}}
+  else if(input.task.questions){result={verified:input.task.questions.map(q=>({id:q.id,supported:mode!=='bad-review',correctIndex:0}))}}
   else if(input.task.question){result=mode==='bad-cite'?{citations:[{id:'invented',quote}]}:mode==='bad-quote'?{citations:[{id:chunkId,quote:'A nonexistent source passage.'}]}:{citations:[{id:chunkId,quote}]}}
   else result={questions:[{question:'When does the Oriole library open on Monday?',options:['9 AM','8 AM','Noon','10 PM'],correctIndex:mode==='bad-key'?1:0,citation:{id:chunkId,quote}}]};
   return Response.json({choices:[{message:{content:JSON.stringify(result)}}]});
@@ -51,6 +53,20 @@ try{
   assert.equal((await api('submit',{quizId:q.id,answers:{'0':'9 AM'}})).status,409);
   assert.equal((await api('plan',{days:4,minutes:35})).status,200);s=(await api('state')).body;assert.equal(s.tasks.reduce((n,t)=>n+t.minutes,0),140);assert.equal(s.tasks[0].topic,'Oriole Library Notes');
   console.log('PASS generated quiz schema, answer evidence, independent review rejection, hidden answer key, server scoring, replay prevention, gap and 140-minute plan');
+  const student='adaptive-student';
+  assert.equal((await api('upload',{title:'Library syllabus',kind:'syllabus',text:'Library operations: opening hours and membership cards.'},env,student)).status,200);
+  assert.equal((await api('upload',{title:'Past exam',kind:'past-paper',text:'1. When does the Oriole library open on Monday?'},env,student)).status,200);
+  assert.equal((await api('upload',{title:'Study chapter',kind:'notes',text:sample},env,student)).status,200);
+  let st=(await api('state',undefined,env,student)).body;
+  assert.equal((await api('topic-map',{id:st.docs[0].id},env,student)).status,200);
+  assert.equal((await api('past-paper',{id:st.docs[1].id},env,student)).status,200);
+  st=(await api('state',undefined,env,student)).body;
+  assert.equal(st.topics[0].name,'Library operations');assert.deepEqual(st.topics[0].subtopics,['opening hours','membership cards']);assert.equal(st.paperMappings[0].topic,'Library operations');
+  assert.equal((await api('plan',{days:2,minutes:60},env,student)).status,200);st=(await api('state',undefined,env,student)).body;assert.equal(st.tasks.reduce((n,t)=>n+t.minutes,0),120);assert.equal(st.tasks[0].topic,'Library operations');assert.equal(st.tasks[0].score,null);
+  const qa=(await api('quiz',{topic:'Library operations',count:1},env,student)).body;assert.equal(qa.questions[0].topic,'Library operations');assert.ok(qa.questions[0].sourceLabel);
+  assert.equal((await api('submit',{quizId:qa.id,answers:{'0':'8 AM'}},env,student)).status,200);st=(await api('state',undefined,env,student)).body;assert.equal(st.mastery[0].score,0);assert.match(st.mastery[0].reason,/Missed 1 of 1/);assert.ok(st.attempts[0].answers[0].explanation.includes(quote));assert.ok(st.tasks.every(t=>t.score===0));
+  const qb=(await api('quiz',{topic:'Library operations',count:1},env,student)).body;assert.equal((await api('submit',{quizId:qb.id,answers:{'0':'9 AM'}},env,student)).status,200);st=(await api('state',undefined,env,student)).body;assert.equal(st.mastery[0].score,100);assert.deepEqual(st.mastery[0].history.map(h=>h.score),[0,100]);assert.ok(st.tasks.every(t=>t.score===100));assert.equal(st.tasks.reduce((n,t)=>n+t.minutes,0),120);
+  console.log('PASS syllabus topic/subtopic citation, past-paper semantic mapping, baseline plan, topic quiz citations, explanations, weakness reason, retest and automatic adaptive plan');
   const noKeys={BUCKET};
   assert.equal((await api('chat',{q:'Oriole'},noKeys)).status,503);
   const noKeyUpload=await api('upload',{title:'Unindexed',text:'This is a valid text passage with no embeddings.'},noKeys);
